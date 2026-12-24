@@ -2,10 +2,12 @@
 const $ = id => document.getElementById(id);
 const SOON_DAYS = 90;
 const KEY = 'scancount';
+// The published Google Apps Script (Deploy > Web app). Change it here if the script ever gets a new address.
+const API = 'https://script.google.com/macros/s/AKfycbzeeOVoyjHIYxEE7nBiPhtmjcqPQhXHIP2xMhbh41cy20y9P6w6mi3J9VNZxcP4Kv3z/exec';
 
 // ---------- saved state ----------
-const blank = { api: '', token: '', name: '', countId: '', rev: '', since: 0, items: [], links: {}, scans: {}, queue: [], problems: [] };
-let S = Object.assign({}, blank);
+const blank = { token: '', name: '', countId: '', rev: '', since: 0, items: [], links: {}, scans: {}, queue: [], problems: [] };
+let S = blank;
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* start clean */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
@@ -27,7 +29,7 @@ function el(tag, props, ...kids) {
   return n;
 }
 const uid = () => Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
-const show = id => ['setup', 'login', 'main'].forEach(x => { $(x).hidden = x !== id; });
+const show = id => ['login', 'main'].forEach(x => { $(x).hidden = x !== id; });
 let toastTimer;
 function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
 function daysLeft(iso) { const t = new Date(); return Math.round((Date.parse(iso) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
@@ -43,7 +45,7 @@ async function call(body) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
   try {
     // Plain-text body on purpose: Google Apps Script cannot answer the browser's extra JSON permission check.
-    const res = await fetch(S.api, { method: 'POST', body: JSON.stringify(body), signal: ctl.signal });
+    const res = await fetch(API, { method: 'POST', body: JSON.stringify(body), signal: ctl.signal });
     return JSON.parse(await res.text());
   } finally { clearTimeout(t); }
 }
@@ -92,36 +94,7 @@ setInterval(() => { if (!document.hidden) sync(); }, 25000);
 addEventListener('online', sync);
 addEventListener('beforeunload', e => { if (S.queue.length && S.token && !save()) e.preventDefault(); });
 
-// ---------- first connection and sign-in ----------
-function readInvite() {
-  const m = location.hash.match(/^#s=([\w-]{20,})$/);
-  if (!m) return;
-  const url = 'https://script.google.com/macros/s/' + m[1] + '/exec';
-  if (S.api === url) return;
-  if (S.api && (S.queue.length || !confirm('This link connects the app to a different Google Sheet. Switch?'))) {
-    if (S.queue.length) alert('This phone still has scans waiting to be sent, so it stays on the current Google Sheet.');
-    return;
-  }
-  S = Object.assign({}, blank, { api: url, queue: [], problems: [], scans: {}, links: {}, items: [] }); indexItems(); save();
-}
-const inviteLink = () => location.origin + location.pathname + '#s=' + (S.api.match(/\/s\/([\w-]+)\/exec$/) || [])[1];
-$('setupForm').onsubmit = async e => {
-  e.preventDefault();
-  const url = $('apiUrl').value.trim();
-  if (!/^https:\/\/script\.google\.com\/(a\/)?macros\/([\w.-]+\/)?s\/[\w-]+\/exec$/.test(url)) {
-    $('setupErr').textContent = 'That is not the web app address. It starts with https://script.google.com and ends with /exec.'; return;
-  }
-  $('setupErr').textContent = 'Checking...';
-  S.api = url;
-  try {
-    const r = await call({ action: 'sync', token: '' });
-    if (r.code !== 'AUTH') throw new Error();
-    save(); openLogin();
-  } catch (err) {
-    S.api = '';
-    $('setupErr').textContent = 'No answer from that address. In Apps Script, check the deployment says "Who has access: Anyone".';
-  }
-};
+// ---------- sign-in ----------
 function openLogin() { show('login'); $('pin').value = ''; $('loginErr').textContent = ''; $('entry').hidden = $('picker').hidden = true; $('pin').focus(); }
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
@@ -405,14 +378,11 @@ document.addEventListener('visibilitychange', () => {
 // ---------- sharing the app with staff ----------
 $('sync').onclick = sync;
 $('share').onclick = async () => {
-  const url = inviteLink();
-  try { if (navigator.share) await navigator.share({ title: 'ScanCount', url }); else { await navigator.clipboard.writeText(url); toast('Staff link copied'); } }
-  catch (e) { if (e.name !== 'AbortError') prompt('Staff link', url); }
+  const url = location.origin + location.pathname;
+  try { if (navigator.share) await navigator.share({ title: 'ScanCount', url }); else { await navigator.clipboard.writeText(url); toast('App link copied'); } }
+  catch (e) { if (e.name !== 'AbortError') prompt('App link', url); }
 };
 
 // ---------- start ----------
-readInvite();
-addEventListener('hashchange', () => { readInvite(); boot(); });
-function boot() { if (!S.api) show('setup'); else if (!S.token) openLogin(); else { show('main'); render(); sync(); } }
-boot();
+if (S.token) { show('main'); render(); sync(); } else openLogin();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

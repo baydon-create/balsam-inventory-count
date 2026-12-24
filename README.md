@@ -2,7 +2,7 @@
 
 Count pharmacy stock with a phone: scan the box, type the quantity, save. Everything lands in a Google Sheet that compares the count with the system.
 
-- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data, PINs or Sheet address.
+- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data or PINs. It does hold the public address of the script, so the PINs are what protects the Sheet: use 6 to 8 digits.
 - `google-apps-script/Code.gs` runs inside the Google Sheet and is the only thing the app talks to.
 - `tests/` checks barcode reading and the Sheet script: `node --test tests/unit.test.js`
 
@@ -12,10 +12,10 @@ Count pharmacy stock with a phone: scan the box, type the quantity, save. Everyt
 
 1. **Script.** Open the Google Sheet on a computer, then Extensions > Apps Script. Delete what is there, paste all of `google-apps-script/Code.gs`, and save.
 2. **Run `setup`.** Choose `setup` next to the Run button and press Run. Google asks for permission. It may warn that the app is not verified, because it is your own script: Advanced > Go to project > Allow.
-3. **Publish the script.** Deploy > New deployment > type *Web app*. Execute as: *Me*. Who has access: *Anyone*. Deploy, then copy the web app address ending in `/exec`.
+3. **Publish the script.** Deploy > New deployment > type *Web app*. Execute as: *Me*. Who has access: *Anyone*. Deploy, copy the address ending in `/exec`, and put it in `API` at the top of `docs/app.js`.
 4. **Publish the app.** In this repository: Settings > General > Change visibility > Public. Then Settings > Pages > Deploy from a branch > `main` and `/docs`. The address appears after a minute or two.
-5. **Connect.** Open the app on your phone, paste the `/exec` address, and sign in with your PIN from the Staff tab.
-6. **Invite staff.** Tap Share in the app and send the link. Add each person and a different PIN in the Staff tab.
+5. **Sign in.** Open the app on your phone and enter your PIN from the Staff tab.
+6. **Invite staff.** Tap the person icon in the app and send the link. Add each person and a different PIN in the Staff tab.
 
 If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *New version*. This keeps the same address.
 

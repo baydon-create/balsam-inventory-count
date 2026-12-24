@@ -10,19 +10,9 @@
 <title>ScanCount · Balsam Hospital</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
-<section id="setup" class="gate" hidden><div class="brand"><svg class="fly" viewBox="300 430 615 690" aria-hidden="true"><path d="M604 575C590 520 540 475 480 475A137 137 0 0 0 383 709L440 775L378 841A137 137 0 0 0 475 1075C575 1075 633 990 633 890C633 810 582 740 582 660C582 560 640 475 740 475A137 137 0 0 1 837 709L775 775L832 841A137 137 0 0 1 735 1075C675 1075 625 1030 611 975"/></svg><img src="logo.svg" alt="Balsam Hospital" width="2326" height="668"></div>
-  <div class="gatebox"><h1>Connect your Google Sheet</h1>
-  <p class="dim">Paste the web app address from Google Apps Script. It ends with /exec. You do this once, then invite staff with a link.</p>
-  <form id="setupForm">
-    <input id="apiUrl" type="url" aria-label="Web app address" placeholder="https://script.google.com/.../exec" required>
-    <button class="main">Connect</button>
-  </form>
-  <p id="setupErr" class="err" role="alert"></p><p class="credit">ScanCount, pharmacy inventory. Created by Dr. Mohamed Baydon and Dr. Mahmoud Abdin.</p></div>
-</section>
-
 <section id="login" class="gate" hidden><div class="brand"><svg class="fly" viewBox="300 430 615 690" aria-hidden="true"><path d="M604 575C590 520 540 475 480 475A137 137 0 0 0 383 709L440 775L378 841A137 137 0 0 0 475 1075C575 1075 633 990 633 890C633 810 582 740 582 660C582 560 640 475 740 475A137 137 0 0 1 837 709L775 775L832 841A137 137 0 0 1 735 1075C675 1075 625 1030 611 975"/></svg><img src="logo.svg" alt="Balsam Hospital" width="2326" height="668"></div>
   <div class="gatebox"><h1>Pharmacy stock count</h1>
   <p class="dim">Enter your PIN to start.</p>
@@ -85,8 +75,8 @@
 </div></section>
 <div id="toast" class="toast" role="status" hidden></div>
 <template id="emptyArt"><svg viewBox="0 0 190 140" aria-hidden="true"><path d="M20 128h150" stroke="#dbe5ec" stroke-width="6" stroke-linecap="round"/><path d="M42 36l18-16h92l-18 16z" fill="#7fe3e2"/><path d="M134 36l18-16v90l-18 16z" fill="#073a63"/><path d="M42 36h92v90H42z" fill="#0b548b"/><path d="M42 54h92v14H42z" fill="#1fcdcc"/><rect x="92" y="80" width="32" height="32" rx="3" fill="#fff"/><path d="M102 86h4v4h-4zM110 86h4v4h-4zM116 92h4v4h-4zM106 94h4v4h-4zM102 100h4v4h-4zM112 100h4v4h-4z" fill="#0b2a42"/><path d="M96 84v24h24" fill="none" stroke="#0b2a42" stroke-width="3"/><path d="M52 84h28M52 94h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg></template>
-<script src="gs1.js?v=3"></script>
+<script src="gs1.js?v=4"></script>
 <script src="vendor/zxing-reader.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
