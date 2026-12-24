@@ -1,6 +1,6 @@
 /* Lets the app open without signal. Always prefers the newest version when online. */
-const CACHE = 'scancount-1';
-const FILES = ['./', 'app.js', 'gs1.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm'];
+const CACHE = 'scancount-2';
+const FILES = ['./', 'style.css', 'logo.svg', 'icon.svg', 'apple-touch-icon.png', 'vendor/figtree.woff2', 'app.js', 'gs1.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

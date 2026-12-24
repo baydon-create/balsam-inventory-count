@@ -32,7 +32,8 @@ let toastTimer;
 function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
 function daysLeft(iso) { const t = new Date(); return Math.round((Date.parse(iso) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
 function niceDate(iso) { return iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; }
-function expiryClass(iso) { if (!iso) return 'dim'; const d = daysLeft(iso); return d < 0 ? 'bad' : d <= SOON_DAYS ? 'warn' : 'dim'; }
+function expiryPill(iso) { const d = iso ? daysLeft(iso) : 0; return el('span', { className: 'pill ' + (!iso ? '' : d < 0 ? 'bad' : d <= SOON_DAYS ? 'warn' : 'good'), textContent: expiryText(iso) }); }
+const icon = d => { const t = document.createElement('template'); t.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; return t.content.firstChild; };
 function expiryText(iso) { if (!iso) return 'No expiry'; return (daysLeft(iso) < 0 ? 'Expired ' : 'Exp ') + niceDate(iso); }
 const activeScans = () => Object.values(S.scans).filter(s => !s.deleted);
 const itemName = id => items.has(id) ? items.get(id).name : 'Item ' + id;
@@ -139,7 +140,7 @@ $('who').onclick = () => {
 // ---------- main list ----------
 let filter = 'all', openItem = null;
 function render() {
-  $('who').textContent = S.name;
+  $('whoName').textContent = S.name; $('who').setAttribute('aria-label', 'Signed in as ' + S.name + '. Sign out');
   const groups = new Map();
   activeScans().forEach(s => { if (!groups.has(s.itemId)) groups.set(s.itemId, []); groups.get(s.itemId).push(s); });
   $('done').textContent = groups.size.toLocaleString();
@@ -153,12 +154,13 @@ function render() {
   });
   const tests = { all: () => true, soon: g => g.scans.some(soon), gone: g => g.scans.some(gone) };
   $('chips').replaceChildren(...[['all', 'All'], ['soon', 'Expiring in ' + SOON_DAYS + ' days'], ['gone', 'Expired']].map(([k, label]) => {
-    const b = el('button', { textContent: label + ' ' + all.filter(tests[k]).length, onclick: () => { filter = k; render(); } });
+    const b = el('button', { onclick: () => { filter = k; render(); } }, label, el('b', { textContent: all.filter(tests[k]).length }));
     b.setAttribute('aria-pressed', filter === k); return b;
   }));
   const words = terms($('q').value);
   const rows = all.filter(tests[filter]).filter(g => matches(items.get(g.id), words)).sort((a, b) => b.scans[0].at - a.scans[0].at);
-  $('list').replaceChildren(...(rows.length ? rows.slice(0, 300).flatMap(groupRows) : [el('p', { className: 'empty dim', textContent: all.length ? 'Nothing matches.' : 'Nothing counted yet. Tap Scan to start.' })]));
+  $('list').replaceChildren(...(rows.length ? rows.slice(0, 300).flatMap(groupRows) : [all.length ? el('p', { className: 'empty dim', textContent: 'Nothing matches.' }) : el('div', { className: 'empty' }, $('emptyArt').content.cloneNode(true), el('b', { textContent: 'Nothing counted yet' }), el('p', { className: 'dim', textContent: 'Scan the first box to start.' }))]));
+  $('head').hidden = !rows.length;
   $('problems').replaceChildren(...(S.problems.length ? [el('div', { className: 'note bad', role: 'alert' },
     el('b', { textContent: 'Not saved to the Google Sheet. Count these again:' }),
     ...S.problems.map(p => el('p', { className: 'small', textContent: p })),
@@ -167,21 +169,20 @@ function render() {
 }
 function groupRows(g) {
   const many = g.scans.length > 1, open = openItem === g.id;
+  const batches = new Set(g.scans.map(s => s.batch));
+  const cells = (name, exp, batch, who, qty) => [el('span', { className: 'n', textContent: name }),
+    el('span', { className: 'meta' }, expiryPill(exp), el('span', { textContent: batch }), el('span', { textContent: who })),
+    el('span', { className: 'q', textContent: qty.toLocaleString() })];
   const head = el('button', { className: 'row', onclick: () => { if (many) { openItem = open ? null : g.id; render(); } else openEntry({ scan: g.scans[0] }); } },
-    el('span', {}, el('b', { textContent: itemName(g.id) }),
-      el('span', { className: 'small ' + expiryClass(g.first), textContent: expiryText(g.first) }),
-      el('span', { className: 'small dim', textContent: many ? ' · ' + g.scans.length + ' scans' : ' · ' + g.scans[0].by })),
-    el('span', { className: 'q num', textContent: g.qty.toLocaleString() }));
-  if (many) head.setAttribute('aria-expanded', open);
+    ...cells(itemName(g.id), g.first, batches.size > 1 ? batches.size + ' batches' : g.scans[0].batch, many ? g.scans.length + ' scans' : g.scans[0].by, g.qty));
+  if (many) { head.setAttribute('aria-expanded', open); head.lastChild.append(icon('M6 9l6 6 6-6')); }
   return [head].concat(open ? g.scans.map(s => el('button', { className: 'row sub', onclick: () => openEntry({ scan: s }) },
-    el('span', {}, el('span', { className: 'small ' + expiryClass(s.expiry), textContent: expiryText(s.expiry) + (s.batch ? ' · batch ' + s.batch : '') }),
-      el('br'), el('span', { className: 'small dim', textContent: s.by + ', ' + when(s.at) + (s.editedBy ? ' · edited' : '') })),
-    el('span', { className: 'num', textContent: s.qty.toLocaleString() }))) : []);
+    ...cells('', s.expiry, s.batch, s.by + ', ' + when(s.at) + (s.editedBy ? ', edited' : ''), s.qty))) : []);
 }
 function when(ms) { const d = new Date(ms), today = d.toDateString() === new Date().toDateString(); return d.toLocaleString('en-GB', today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function renderStatus() {
   const n = S.queue.filter(o => o.type === 'scan').length, p = $('sync');
-  p.className = 'small ' + (lastError ? 'warn' : 'dim');
+  p.className = lastError ? 'warn' : '';
   p.textContent = lastError ? lastError + '. ' + (n ? n + ' waiting on this phone, will send automatically.' : 'Will keep trying.')
     : S.queue.length ? 'Saving...' : S.since ? 'All saved' : 'Loading items...';
 }
@@ -204,7 +205,7 @@ function renderPicker() {
   const found = [...items.values()].filter(it => matches(it, words))
     .sort((a, b) => (b.words.startsWith(words[0]) - a.words.startsWith(words[0])) || (linked.has(a.id) - linked.has(b.id)) || a.name.localeCompare(b.name));
   $('pList').replaceChildren(...found.slice(0, 40).map(it => el('button', { className: 'row', onclick: () => pick(it.id) },
-    el('span', {}, el('b', { textContent: it.name }), el('span', { className: 'small dim', textContent: [it.code, it.unit, 'pack ' + it.pack].filter(Boolean).join(' · ') })))),
+    el('span', { className: 'n', textContent: it.name }), el('span', { className: 'meta', textContent: [it.code, it.unit, 'pack ' + it.pack].filter(Boolean).join(', ') }))),
     el('p', { className: 'small dim', style: 'padding:16px 0 4px', textContent: found.length > 40 ? found.length + ' matches. Type more of the name.' : found.length ? 'Not here?' : 'No item with that name.' }),
     typed.length > 2 ? el('button', { textContent: 'Add "' + typed + '" as a new item', onclick: () => {
       if (!confirm('Add "' + typed + '" to the item list? Only do this when it is truly missing from the system.')) return;
@@ -231,8 +232,8 @@ function openEntry({ scan, itemId, code }) {
 function renderEntry() {
   const it = items.get(E.itemId) || { name: itemName(E.itemId), unit: '', pack: '' };
   $('eName').textContent = it.name;
-  $('eInfo').textContent = [it.unit, it.pack && 'pack ' + it.pack].filter(Boolean).join(' · ');
-  $('eScan').textContent = expiryText(E.expiry) + (E.batch ? ' · batch ' + E.batch : ''); $('eScan').className = expiryClass(E.expiry);
+  $('eInfo').textContent = [it.unit, it.pack && 'pack ' + it.pack].filter(Boolean).join(', ');
+  $('eScan').replaceChildren(expiryPill(E.expiry), E.batch ? '  Batch ' + E.batch : '');
   $('eScan').hidden = !$('eFacts').hidden;
   $('eExp').value = E.expiry.slice(0, 7); $('eBatch').value = E.batch;
   const notes = [];
@@ -246,11 +247,11 @@ function renderEntry() {
       notes.push(['', 'Already counted: ' + before.reduce((t, s) => t + s.qty, 0).toLocaleString() + ' (last by ' + last.by + ', ' + when(last.at) + '). This will be added.']);
     }
   }
-  $('eNotes').replaceChildren(...notes.map(([c, t]) => el('p', { className: 'note small ' + c, textContent: t })));
-  $('eEdit').hidden = !$('eFacts').hidden; $('eEdit').textContent = E.noExpiry ? 'Add expiry or batch' : 'Correct expiry or batch';
+  $('eNotes').replaceChildren(...notes.map(([c, t]) => el('p', { className: 'note ' + c, textContent: t })));
+  $('eEdit').hidden = !$('eFacts').hidden; $('eEdit').textContent = E.noExpiry ? 'Add expiry' : 'Correct expiry';
   $('eDelete').hidden = !E.edit;
-  $('eQty').textContent = E.qty === '' ? '–' : Number(E.qty).toLocaleString();
-  $('eSave').disabled = E.qty === '';
+  $('eQty').textContent = E.qty === '' ? '0' : Number(E.qty).toLocaleString();
+  $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : '';
   $('eSave').textContent = E.edit ? 'Save changes' : camOn ? 'Save and scan next' : 'Save';
 }
 $('eEdit').onclick = () => { $('eFacts').hidden = false; renderEntry(); };
@@ -268,10 +269,10 @@ function key(k) {
   else if (k === '⌫') E.qty = E.fresh ? '' : E.qty.slice(0, -1);
   else { const next = (E.fresh ? '' : E.qty) + k; if (next.length <= 7) E.qty = String(Number(next)); }
   E.fresh = false;
-  $('eQty').textContent = E.qty === '' ? '–' : Number(E.qty).toLocaleString(); $('eSave').disabled = E.qty === '';
+  $('eQty').textContent = E.qty === '' ? '0' : Number(E.qty).toLocaleString(); $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : '';
 }
 $('keys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => {
-  const b = el('button', { textContent: k, onclick: () => key(k) });
+  const b = el('button', { onclick: () => key(k) }, k === '⌫' ? icon('M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5') : k);
   if (k === 'C') b.setAttribute('aria-label', 'Clear'); if (k === '⌫') b.setAttribute('aria-label', 'Delete last digit');
   return b;
 }));
@@ -295,7 +296,7 @@ $('eSave').onclick = () => {
   const data = { itemId: E.itemId, qty: Number(E.qty), expiry: E.expiry, batch: E.batch, barcode: E.barcode, serial: E.serial, deleted: false };
   if (E.edit) store(Object.assign({}, E.edit, data, { editedBy: S.name }));
   else store(Object.assign({ id: uid(), at: Date.now(), by: S.name, editedBy: '' }, data));
-  toast('Saved ' + data.qty.toLocaleString() + ' · ' + itemName(E.itemId));
+  toast('Saved ' + data.qty.toLocaleString() + ' of ' + itemName(E.itemId));
   closeEntry();
 };
 $('eDelete').onclick = () => {

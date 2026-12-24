@@ -2,7 +2,7 @@
 
 Count pharmacy stock with a phone: scan the box, type the quantity, save. Everything lands in a Google Sheet that compares the count with the system.
 
-- `docs/` is the phone app (plain files, no build step). It holds no pharmacy data, PINs or Sheet address.
+- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data, PINs or Sheet address.
 - `google-apps-script/Code.gs` runs inside the Google Sheet and is the only thing the app talks to.
 - `tests/` checks barcode reading and the Sheet script: `node --test tests/unit.test.js`
 
