@@ -74,7 +74,8 @@ footer.made a{padding:0 14px;background:rgba(255,255,255,.1)}
 .dock{position:fixed;inset:auto 0 0;z-index:6;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:10px}
 .dock button{min-height:60px}
 .dock .main{font-size:20px}
-.dock #manualBtn{color:var(--blue)}
+.dock #searchBtn{color:var(--blue)}
+#manualBtn{min-height:56px;justify-content:flex-start;gap:10px;padding:0 15px;border:2px solid var(--blue);color:var(--blue);font-size:17px;font-weight:700;width:100%}
 .work{padding:0 max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
 .tools{position:sticky;top:0;background:#fff;z-index:4;padding:16px 0 10px;display:grid;gap:12px}
 .tools h1{font-size:26px;font-weight:800;line-height:1.1;display:none}
@@ -153,7 +154,7 @@ footer.made a{padding:0 14px;background:rgba(255,255,255,.1)}
 
 @media(max-height:740px){.keys{gap:6px}.keys button{min-height:46px}.qty output{font-size:40px}.qty output.long{font-size:34px}#eSave{min-height:52px}.sheethead{padding:14px 18px 12px}.sheethead h2{font-size:19px}.sheetbody{gap:6px;padding-top:8px}.sheetfoot{padding-top:8px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}#eNotes{gap:6px}.note{padding:8px 12px}}
 @media(max-height:600px){.keys button{min-height:44px}#eNotes{font-size:14px}.sheethead #eScan{margin-top:4px}#eEdit,#eChange,#eDelete{font-size:14px}}
-@media(max-width:359px){.made{font-size:14px;padding-inline:14px}footer.made nav{gap:6px}footer.made a{padding:0 9px;gap:7px}.top img{height:38px}.dock .main{font-size:18px}}
+@media(max-width:359px){#searchBtn{padding:0 14px}#searchBtn svg{display:none}.made{font-size:14px;padding-inline:14px}footer.made nav{gap:6px}footer.made a{padding:0 9px;gap:7px}.top img{height:38px}.dock .main{font-size:18px}}
 
 /* tablet and up: the quantity screen becomes a panel on the right, beside the camera */
 @media(min-width:760px){
@@ -173,12 +174,13 @@ footer.made a{padding:0 14px;background:rgba(255,255,255,.1)}
  .made{padding-inline:26px}header.made{min-height:52px}footer.made,#main:not([hidden])~footer.made{min-height:68px;padding-block:8px;justify-content:space-between}footer.made p{width:auto}
  .progress{margin-top:32px}.progress b{font-size:72px}
  .dock{position:static;background:none;border:0;padding:0;margin-top:30px;grid-template-columns:1fr}
- .dock #manualBtn{background:none;border-color:rgba(255,255,255,.4);color:#fff;min-height:52px}
+ .dock #searchBtn{background:none;border-color:rgba(255,255,255,.4);color:#fff;min-height:52px}
  .acts{order:9;margin-top:auto;padding-top:24px;display:grid;gap:8px}
  .acts button{width:100%;padding:0 18px;justify-content:flex-start;font-weight:500}.acts span{display:inline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .work{padding:0 40px 40px;max-width:1240px;width:100%}
- .tools{padding:30px 0 0;grid-template-columns:minmax(0,1fr) minmax(260px,380px);align-items:center;gap:16px 24px}
+ .tools{padding:30px 0 0;grid-template-columns:minmax(0,1fr) minmax(280px,380px);align-items:center;gap:16px 24px}
  .tools h1{display:block;font-size:32px}
+ #searchBox{grid-column:1/3}
  .chips{margin:0;padding:3px 0;grid-column:1/3}
  .head,.row{display:grid;grid-template-columns:minmax(0,1fr) 150px 130px 190px 96px;gap:18px;padding-inline:12px}
  .head{grid-column:1/3;color:var(--dim);font-size:14px;font-weight:600;padding-block:8px;border-bottom:2px solid var(--blue)}

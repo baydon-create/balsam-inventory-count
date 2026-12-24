@@ -138,7 +138,7 @@ function render() {
   }));
   const words = terms($('q').value);
   const rows = all.filter(tests[filter]).filter(g => matches(items.get(g.id), words)).sort((a, b) => b.scans[0].at - a.scans[0].at);
-  $('list').replaceChildren(...(rows.length ? rows.slice(0, 300).flatMap(groupRows) : [all.length ? el('p', { className: 'empty dim', textContent: 'Nothing matches.' }) : el('div', { className: 'empty' }, $('emptyArt').content.cloneNode(true), el('b', { textContent: 'Nothing counted yet' }), el('p', { className: 'dim', textContent: 'Scan the first box to start.' }))]));
+  $('list').replaceChildren(...(rows.length ? rows.slice(0, 300).flatMap(groupRows) : [all.length ? el('p', { className: 'empty dim', textContent: 'Nothing matches.' }) : el('div', { className: 'empty' }, $('emptyArt').content.cloneNode(true), el('b', { textContent: 'Nothing counted yet' }), el('p', { className: 'dim', textContent: 'Scan a box, or find it by name.' }))]));
   $('head').hidden = !rows.length;
   $('problems').replaceChildren(...(S.problems.length ? [el('div', { className: 'note bad', role: 'alert' },
     el('b', { textContent: 'Not saved to the Google Sheet. Count these again:' }),
@@ -166,6 +166,12 @@ function renderStatus() {
     : S.queue.length ? 'Saving...' : S.since ? 'All saved' : 'Loading items...';
 }
 $('q').oninput = render;
+function toggleSearch(open) {
+  $('searchBox').hidden = !open; $('searchTxt').textContent = open ? 'Close search' : 'Search counted'; $('searchBtn').setAttribute('aria-expanded', open);
+  if (open) $('q').focus(); else if ($('q').value) { $('q').value = ''; render(); }   // a hidden search must never keep hiding counts
+}
+$('searchBtn').onclick = () => toggleSearch($('searchBox').hidden);
+$('q').onkeydown = e => { if (e.key === 'Escape') toggleSearch(false); };
 const terms = q => q.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
 const matches = (it, words) => !words.length || !!it && words.every(w => it.words.includes(w) || it.squashed.includes(w));
 
