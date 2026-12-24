@@ -39,8 +39,22 @@ test('saving, repeats, edits, deletes', () => {
   let r = s.sync([scan({ op: 'o2', qty: 9 }, c)]); A.equal(r.scans[0].qty, 9); A.equal(r.scans[0].expiry, '2027-10-31'); A.equal(b.tabs['Edit log'].length, 2);
   r = s.sync([scan({ op: 'o3', qty: 9, deleted: true }, c)]); A.equal(r.scans[0].deleted, true); A.equal(b.post({ action: 'sync', token: s.t }).scans.length, 0);
   for (const bad of [{ qty: -1 }, { qty: 1.5 }, { qty: 'x' }, { itemId: '999' }, { expiry: '2027-13-01' }, { countId: 'old' }]) A.equal(s.sync([scan(Object.assign({ id: 'scan-bad1' }, bad), bad.countId || c)]).results[0].ok, false, JSON.stringify(bad));
-  A.equal(b.tabs.Scans.length, 2);
+  A.equal(b.tabs.Scans.length, 1, 'a deleted scan leaves the Scans tab'); A.equal(b.tabs['Deleted scans'].length, 2);
   A.ok(s.sync([scan({ id: 'scan-0002', batch: '=HYPERLINK("x")' }, c)]).results[0].ok);
+});
+test('deleted scans leave the Scans tab and stay deleted', () => {
+  const b = backend(M.map(r => [...r])), s = signed(b), c = s.first.countId, ids = () => b.tabs.Scans.slice(1).map(r => r[15]);
+  const make = (n, o) => scan(Object.assign({ op: 'n' + n, id: 'scan-000' + n, qty: n }, o), c);
+  s.sync([1, 2, 3, 4].map(n => make(n))); s.sync([make(1, { deleted: true }), make(3, { deleted: true }), make(4, { qty: 40 })]);
+  A.deepEqual(ids(), ['scan-0002', 'scan-0004']); A.equal(b.tabs.Scans[2][7], 40);
+  const other = b.post({ action: 'sync', token: s.t, countId: c, rev: s.first.rev, since: s.first.now, ops: [] });
+  A.deepEqual(other.scans.filter(x => x.deleted).map(x => x.id), ['scan-0001', 'scan-0003'], 'other phones are told');
+  b.tabs['Deleted scans'].slice(1).forEach(r => { r[16] = 1; });
+  let r = s.sync([make(1)], Date.now()); A.ok(r.results[0].ok); A.ok(r.scans.some(x => x.id === 'scan-0001' && x.deleted), 'a late repeat does not bring it back');
+  r = s.sync([make(3, { qty: 8 })]); A.match(r.results[0].error, /deleted/); A.ok(s.sync([make(3, { deleted: true })]).results[0].ok);
+  A.deepEqual(ids(), ['scan-0002', 'scan-0004']); A.equal(b.tabs['Deleted scans'].length, 3);
+  s.sync([make(5), make(5, { op: 'x', deleted: true })]); A.deepEqual(ids(), ['scan-0002', 'scan-0004']);
+  b.tabs.Scans[1][12] = 'Deleted'; s.sync([make(6)]); A.deepEqual(ids(), ['scan-0004', 'scan-0006'], 'rows marked by the old version are cleaned up');
 });
 test('linking and new items', () => {
   const b = backend(M.map(r => [...r])), s = signed(b), c = s.first.countId;

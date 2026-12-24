@@ -2,7 +2,7 @@
  * ScanCount backend. Lives inside the Google Sheet (Extensions > Apps Script).
  * The phone app talks only to this script; staff never need access to the Sheet.
  */
-const TAB = { scans: 'Scans', master: 'Master', barcodes: 'Barcodes', staff: 'Staff IDs', log: 'Edit log', adjust: 'Adjustment' };
+const TAB = { scans: 'Scans', master: 'Master', barcodes: 'Barcodes', staff: 'Staff IDs', log: 'Edit log', deleted: 'Deleted scans', adjust: 'Adjustment' };
 const SCAN_COLS = ['Counted at', 'Counted by', 'Item ID', 'Code', 'Item', 'Unit', 'Pack', 'Quantity', 'Expiry',
   'Batch', 'Barcode', 'Serial', 'Status', 'Edited by', 'Edited at', 'Scan ID', 'Updated'];
 const C = {}; SCAN_COLS.forEach((n, i) => { C[n] = i; });
@@ -126,6 +126,7 @@ function applyOps_(ops, user, countId) {
   const master = {}; rows_(TAB.master, 10).forEach(r => { if (r[1] !== '') master[String(r[1])] = r; });
   const index = {}; rows_(TAB.scans, SCAN_COLS.length).forEach((r, i) => { if (r[C['Scan ID']]) index[r[C['Scan ID']]] = { row: i + 2, v: r }; });
   const links = {}; rows_(TAB.barcodes, 5).forEach((r, i) => { if (r[0] !== '') links[String(r[0])] = { row: i + 2, item: String(r[1]) }; });
+  const gone = {}; deletedRows_().forEach((r, i) => { gone[r[C['Scan ID']]] = { row: i + 2, v: r }; });
   const log = [];
 
   const results = ops.map(op => {
@@ -159,8 +160,13 @@ function applyOps_(ops, user, countId) {
         if (!(qty >= 0 && qty <= 9999999) || Math.floor(qty) !== qty) throw new Error('Bad quantity');
         const expiry = op.expiry ? parseDay_(op.expiry) : '';
         const status = op.deleted ? 'Deleted' : 'Active';
-        const old = index[op.id];
-        if (!old) {
+        const old = index[op.id], bin = gone[op.id];
+        if (!old && bin) {   // already deleted: a delete is final, whatever an offline phone sends later
+          const r = bin.v.slice(), was = describe_(r);
+          r[C['Item']] = item[5]; r[C['Quantity']] = qty; r[C['Expiry']] = expiry; r[C['Batch']] = clean_(op.batch, 40);
+          sheet_(TAB.deleted).getRange(bin.row, C['Updated'] + 1).setValue(Date.now());   // tells that phone to remove it too
+          if (!op.deleted && describe_(r) !== was) throw new Error('Someone deleted this scan before your change was sent');
+        } else if (!old) {
           const at = Math.min(Number(op.at) || Date.now(), Date.now());
           const r = [new Date(at), by, item[1], item[3], item[5], String(item[6]).trim(), item[8], qty, expiry,
             clean_(op.batch, 40), clean_(op.barcode, 120), clean_(op.serial, 40), status, '', '', op.id, Date.now()];
@@ -183,16 +189,38 @@ function applyOps_(ops, user, countId) {
     } catch (err) { return { op: op.op, ok: false, error: String(err.message || err) }; }
   });
   log.forEach(r => append_(sheet_(TAB.log), r));
+  moveDeleted_();
   SpreadsheetApp.flush();
   return results;
 }
+
+/** Takes deleted scans out of the Scans tab. They are kept in "Deleted scans", so nothing is lost and other phones learn about it. */
+function moveDeleted_() {
+  const scans = sheet_(TAB.scans), at = [];
+  const rows = rows_(TAB.scans, SCAN_COLS.length);
+  rows.forEach((r, i) => { if (r[C['Status']] === 'Deleted') at.push(i); });
+  if (!at.length) return;
+  const ss = SpreadsheetApp.getActive();
+  let bin = ss.getSheetByName(TAB.deleted);
+  if (!bin) {
+    bin = ss.insertSheet(TAB.deleted, ss.getSheets().length);
+    write_(bin, 1, scans.getRange(1, 1, 1, SCAN_COLS.length).getValues()[0]);
+    bin.setFrozenRows(1);
+    bin.getRange(1, 1, 1, SCAN_COLS.length).setFontWeight('bold').setFontColor('#ffffff').setBackground('#0b548b');
+  }
+  at.forEach(i => { const r = rows[i].slice(); r[C['Updated']] = Date.now(); append_(bin, r); });
+  SpreadsheetApp.flush();   // copied first, removed second
+  at.reverse().forEach(i => scans.deleteRow(i + 2));
+}
+function deletedRows_() { return SpreadsheetApp.getActive().getSheetByName(TAB.deleted) ? rows_(TAB.deleted, SCAN_COLS.length) : []; }
 
 function describe_(r) {
   return [r[C['Item']], 'qty ' + r[C['Quantity']], 'exp ' + (day_(r[C['Expiry']]) || 'none'), 'batch ' + (r[C['Batch']] || 'none'), r[C['Status']]].join(' | ');
 }
 
 function readScans_(since) {
-  return rows_(TAB.scans, SCAN_COLS.length)
+  const rows = rows_(TAB.scans, SCAN_COLS.length);   // read before the deleted ones, so a scan being moved is never missed
+  return rows.concat(since ? deletedRows_() : [])
     .filter(r => r[C['Scan ID']] && Number(r[C['Updated']]) >= since && (since || r[C['Status']] !== 'Deleted'))
     .map(r => ({
       id: String(r[C['Scan ID']]), at: ms_(r[C['Counted at']]), by: String(r[C['Counted by']]), itemId: String(r[C['Item ID']]),
@@ -291,6 +319,7 @@ function setup() {
   if (!adjust.getFilter()) adjust.getRange('A1:J').createFilter();
   sheet_(TAB.scans).getRange('B1').setValue('Counted by (ID)'); sheet_(TAB.scans).getRange('N1').setValue('Edited by (ID)');
   sheet_(TAB.barcodes).getRange('D1').setValue('Linked by (ID)'); sheet_(TAB.log).getRange('B1').setValue('Who (ID)');
+  moveDeleted_();
   secret_(); countId_();
   ss.toast('ScanCount is ready.');
 }

@@ -30,6 +30,7 @@ If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *Ne
 | Barcodes | Which barcode belongs to which item, learned as staff scan |
 | Staff IDs | Every ID that has signed in, added automatically. Type yes under Blocked to stop one |
 | Edit log | Every correction and deletion, before and after |
+| Deleted scans | Scans deleted in the app. Made by itself on the first deletion, and not counted |
 
 The **ScanCount** menu in the Sheet starts a new count (the old one is kept in dated tabs), repairs formulas, and refreshes the phones after you edit Master or Barcodes.
 
