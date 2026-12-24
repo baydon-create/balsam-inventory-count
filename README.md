@@ -1,1 +1,38 @@
-# balsam-inventory-count
+# ScanCount
+
+Count pharmacy stock with a phone: scan the box, type the quantity, save. Everything lands in a Google Sheet that compares the count with the system.
+
+- `docs/` is the phone app (plain files, no build step). It holds no pharmacy data, PINs or Sheet address.
+- `google-apps-script/Code.gs` runs inside the Google Sheet and is the only thing the app talks to.
+- `tests/` checks barcode reading and the Sheet script: `node --test tests/unit.test.js`
+
+**Never commit the stock file or the Google Sheet export here.** The app needs this repository to be public on GitHub's free plan.
+
+## Set up once
+
+1. **Script.** Open the Google Sheet on a computer, then Extensions > Apps Script. Delete what is there, paste all of `google-apps-script/Code.gs`, and save.
+2. **Run `setup`.** Choose `setup` next to the Run button and press Run. Google asks for permission. It may warn that the app is not verified, because it is your own script: Advanced > Go to project > Allow.
+3. **Publish the script.** Deploy > New deployment > type *Web app*. Execute as: *Me*. Who has access: *Anyone*. Deploy, then copy the web app address ending in `/exec`.
+4. **Publish the app.** In this repository: Settings > General > Change visibility > Public. Then Settings > Pages > Deploy from a branch > `main` and `/docs`. The address appears after a minute or two.
+5. **Connect.** Open the app on your phone, paste the `/exec` address, and sign in with your PIN from the Staff tab.
+6. **Invite staff.** Tap Share in the app and send the link. Add each person and a different PIN in the Staff tab.
+
+If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *New version*. This keeps the same address.
+
+## The Google Sheet
+
+| Tab | What it is for |
+|---|---|
+| Adjustment | Every item: system quantity, counted quantity, difference, and Match / Short / Over / Not counted |
+| Scans | One row per scan |
+| Expiry | Counted stock by expiry, soonest first |
+| Master | The system export. Paste a new export over it, with the same columns |
+| Barcodes | Which barcode belongs to which item, learned as staff scan |
+| Staff | Names and PINs |
+| Edit log | Every correction and deletion, before and after |
+
+The **ScanCount** menu in the Sheet starts a new count (the old one is kept in dated tabs), repairs formulas, and refreshes the phones after you edit Master or Barcodes.
+
+## Scanner
+
+Uses [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 (MIT licence), stored in `docs/vendor`. It is free, with no key or trial period.
