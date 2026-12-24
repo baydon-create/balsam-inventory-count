@@ -2,12 +2,12 @@
  * ScanCount backend. Lives inside the Google Sheet (Extensions > Apps Script).
  * The phone app talks only to this script; staff never need access to the Sheet.
  */
-const TAB = { scans: 'Scans', master: 'Master', barcodes: 'Barcodes', staff: 'Staff', log: 'Edit log', adjust: 'Adjustment' };
+const TAB = { scans: 'Scans', master: 'Master', barcodes: 'Barcodes', staff: 'Staff IDs', log: 'Edit log', adjust: 'Adjustment' };
 const SCAN_COLS = ['Counted at', 'Counted by', 'Item ID', 'Code', 'Item', 'Unit', 'Pack', 'Quantity', 'Expiry',
   'Batch', 'Barcode', 'Serial', 'Status', 'Edited by', 'Edited at', 'Scan ID', 'Updated'];
 const C = {}; SCAN_COLS.forEach((n, i) => { C[n] = i; });
 const TOKEN_HOURS = 16;
-const MAX_FAILED_PINS = 10;       // then sign-in pauses for 10 minutes
+const MAX_FAILED_IDS = 10;        // only when new IDs are not allowed: then sign-in pauses for 10 minutes
 
 function doGet() {
   return ContentService.createTextOutput('ScanCount is running. Copy this page address into the app.');
@@ -31,24 +31,48 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// ---------- sign-in ----------
-function staff_() {
-  return rows_(TAB.staff, 2).filter(r => String(r[0]).trim() && String(r[1]).trim())
-    .map(r => ({ name: String(r[0]).trim(), pin: String(r[1]).trim() }));
+// ---------- sign-in by ID number ----------
+/** Everyone who has signed in. The tab is made on first use; new IDs are added by themselves. */
+function staffSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(TAB.staff);
+  if (!s) {
+    s = ss.insertSheet(TAB.staff);
+    write_(s, 1, ['ID number', 'Name (optional)', 'Blocked (type yes)', 'First sign-in']);
+    s.setFrozenRows(1);
+    s.getRange('A1:D1').setFontWeight('bold').setFontColor('#ffffff').setBackground('#0b548b');
+    [130, 220, 150, 150].forEach((w, i) => s.setColumnWidth(i + 1, w));
+  }
+  return s;
 }
+function staff_() {
+  staffSheet_();
+  return rows_(TAB.staff, 4).filter(r => cleanId_(r[0]))
+    .map(r => ({ id: cleanId_(r[0]), blocked: /^\s*(yes|y|true|نعم)\s*$/i.test(String(r[2])) }));
+}
+function cleanId_(v) {
+  return String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g, '');   // Arabic keyboards type Arabic digits
+}
+function listedOnly_() { return PropertiesService.getScriptProperties().getProperty('listedOnly') === 'yes'; }
 
 function login_(req) {
-  const cache = CacheService.getScriptCache();
-  const fails = Number(cache.get('pinFails') || 0);
-  if (fails >= MAX_FAILED_PINS) return { ok: false, code: 'LOCKED', error: 'Too many wrong PINs. Wait 10 minutes and try again.' };
-  const pin = String(req.pin || '').trim();
-  const matches = staff_().filter(s => s.pin === pin);
-  if (!matches.length) {
-    cache.put('pinFails', String(fails + 1), 600);
-    return { ok: false, code: 'PIN', error: 'Wrong PIN.' };
-  }
-  if (matches.length > 1) return { ok: false, code: 'PIN', error: 'Two staff share this PIN. Change one in the Staff tab.' };
-  return { ok: true, name: matches[0].name, token: makeToken_(matches[0].name) };
+  if (req.id === undefined) return { ok: false, code: 'OLD', error: 'The app was updated. Close it fully and open it again.' };
+  const cache = CacheService.getScriptCache(), fails = Number(cache.get('idFails') || 0);
+  if (listedOnly_() && fails >= MAX_FAILED_IDS) return { ok: false, code: 'LOCKED', error: 'Too many wrong IDs. Wait 10 minutes and try again.' };
+  const id = cleanId_(req.id);
+  if (!/^\d{3,12}$/.test(id)) return { ok: false, code: 'ID', error: 'Write your ID number, 3 to 12 digits.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const known = staff_().filter(s => s.id === id);
+    if (known.some(s => s.blocked)) return { ok: false, code: 'ID', error: 'This ID is blocked. Ask the pharmacy manager.' };
+    if (!known.length) {
+      if (listedOnly_()) { cache.put('idFails', String(fails + 1), 600); return { ok: false, code: 'ID', error: 'This ID is not on the staff list. Ask the pharmacy manager.' }; }
+      if (!req.confirmed) return { ok: false, code: 'NEW', id: id };
+      append_(staffSheet_(), [id, '', '', new Date()]);
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true, name: id, token: makeToken_(id) };
 }
 
 function secret_() {
@@ -69,7 +93,7 @@ function checkToken_(token) {
   if (parts.length !== 2 || sign_(parts[0]) !== parts[1]) return null;
   const data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString('UTF-8'));
   if (data[1] < Date.now()) return null;
-  return staff_().some(s => s.name === data[0]) ? data[0] : null;   // removed staff lose access at once
+  return staff_().some(s => s.id === data[0] && !s.blocked) ? data[0] : null;   // blocked or removed staff lose access at once
 }
 
 // ---------- sync: apply the phone's changes, return everyone else's ----------
@@ -98,7 +122,7 @@ function sync_(req, user) {
 
 function applyOps_(ops, user, countId) {
   const scanSheet = sheet_(TAB.scans);
-  const names = {}; staff_().forEach(s => { names[s.name] = true; });
+  const names = {}; staff_().forEach(s => { if (!s.blocked) names[s.id] = true; });
   const master = {}; rows_(TAB.master, 10).forEach(r => { if (r[1] !== '') master[String(r[1])] = r; });
   const index = {}; rows_(TAB.scans, SCAN_COLS.length).forEach((r, i) => { if (r[C['Scan ID']]) index[r[C['Scan ID']]] = { row: i + 2, v: r }; });
   const links = {}; rows_(TAB.barcodes, 5).forEach((r, i) => { if (r[0] !== '') links[String(r[0])] = { row: i + 2, item: String(r[1]) }; });
@@ -106,7 +130,7 @@ function applyOps_(ops, user, countId) {
 
   const results = ops.map(op => {
     try {
-      const by = names[op.by] ? op.by : user;   // a scan saved offline keeps the name of whoever made it
+      const by = names[op.by] ? op.by : user;   // a scan saved offline keeps the ID of whoever made it
       if (op.type === 'item') {
         if (!/^NEW-[A-Z0-9]{6}$/.test(op.itemId)) throw new Error('Bad item');
         const name = clean_(op.name, 120);
@@ -251,7 +275,7 @@ const SUMMARY = ['Items in system', 'Counted', 'Not counted', 'Match', 'Short', 
 function setup() {
   const ss = SpreadsheetApp.getActive();
   ss.setSpreadsheetTimeZone('Asia/Riyadh');
-  sheet_(TAB.staff); sheet_(TAB.master); sheet_(TAB.scans); sheet_(TAB.barcodes); sheet_(TAB.log);   // stops here if a tab is missing
+  staffSheet_(); sheet_(TAB.master); sheet_(TAB.scans); sheet_(TAB.barcodes); sheet_(TAB.log);   // stops here if a tab is missing
   Object.keys(FORMULAS).forEach(name => {
     const s = sheet_(name);
     s.getRange(2, 1, s.getMaxRows() - 1, name === TAB.adjust ? 10 : 6).clearContent();
@@ -265,6 +289,8 @@ function setup() {
   colour_(adjust, 'I2:I', { Match: '#d9f2e6', Short: '#fbd9d9', Over: '#fdf0cc' });
   colour_(expiry, 'F2:F', { 'Expired': '#fbd9d9', 'Within 30 days': '#fde3cc', 'Within 90 days': '#fdf0cc' });
   if (!adjust.getFilter()) adjust.getRange('A1:J').createFilter();
+  sheet_(TAB.scans).getRange('B1').setValue('Counted by (ID)'); sheet_(TAB.scans).getRange('N1').setValue('Edited by (ID)');
+  sheet_(TAB.barcodes).getRange('D1').setValue('Linked by (ID)'); sheet_(TAB.log).getRange('B1').setValue('Who (ID)');
   secret_(); countId_();
   ss.toast('ScanCount is ready.');
 }
@@ -279,6 +305,7 @@ function onOpen() {
     .addItem('Start a new count (archives this one)', 'startNewCount')
     .addItem('Repair formulas and colours', 'setup')
     .addItem('Refresh all phones after editing Master or Barcodes', 'refreshPhones')
+    .addItem('Allow new IDs: turn on or off', 'toggleNewIds')
     .addToUi();
 }
 
@@ -288,6 +315,12 @@ function onEdit(e) {
   if (s.getName() !== TAB.scans) return;
   const first = Math.max(2, e.range.getRow()), n = e.range.getLastRow() - first + 1;
   if (n > 0) s.getRange(first, C['Updated'] + 1, n, 1).setValue(Date.now());
+}
+
+function toggleNewIds() {
+  const p = PropertiesService.getScriptProperties(), close = !listedOnly_();
+  p.setProperty('listedOnly', close ? 'yes' : 'no');
+  SpreadsheetApp.getUi().alert(close ? 'New IDs are now refused. Only IDs in the "Staff IDs" tab can sign in.' : 'New IDs are now allowed. Anyone with the app link can sign in with their ID number.');
 }
 
 function refreshPhones() {

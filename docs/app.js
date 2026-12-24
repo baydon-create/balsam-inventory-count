@@ -38,6 +38,7 @@ function expiryPill(iso) { const d = iso ? daysLeft(iso) : 0; return el('span', 
 const icon = d => { const t = document.createElement('template'); t.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; return t.content.firstChild; };
 function expiryText(iso) { if (!iso) return 'No expiry'; return (daysLeft(iso) < 0 ? 'Expired ' : 'Exp ') + niceDate(iso); }
 const activeScans = () => Object.values(S.scans).filter(s => !s.deleted);
+const person = by => /^\d+$/.test(by) ? 'ID ' + by : by;   // counts made before ID sign-in carry a name
 const itemName = id => items.has(id) ? items.get(id).name : 'Item ' + id;
 
 // ---------- talking to the Google Sheet ----------
@@ -95,25 +96,30 @@ addEventListener('online', sync);
 addEventListener('beforeunload', e => { if (S.queue.length && S.token && !save()) e.preventDefault(); });
 
 // ---------- sign-in ----------
-function openLogin() { show('login'); $('pin').value = ''; $('loginErr').textContent = ''; $('entry').hidden = $('picker').hidden = true; $('pin').focus(); }
+function openLogin() { show('login'); $('staffId').value = ''; $('loginErr').textContent = ''; $('entry').hidden = $('picker').hidden = true; $('staffId').focus(); }
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
-  $('loginBtn').disabled = true; $('loginErr').textContent = '';
+  $('loginBtn').disabled = true; $('loginBtn').textContent = 'Starting...'; $('loginErr').textContent = '';
   try {
-    const r = await call({ action: 'login', pin: $('pin').value });
-    if (!r.ok) { $('loginErr').textContent = r.error; $('pin').value = ''; }
-    else { S.token = r.token; S.name = r.name; save(); show('main'); render(); sync(); }
+    const id = $('staffId').value;
+    let r = await call({ action: 'login', id });
+    if (r.code === 'NEW') {
+      if (!confirm('First time using ID ' + r.id + '.\n\nIs this number correct? Your counts are recorded under it.')) return;
+      r = await call({ action: 'login', id, confirmed: true });
+    }
+    if (r.ok) { S.token = r.token; S.name = r.name; save(); show('main'); render(); sync(); }
+    else $('loginErr').textContent = r.code === 'PIN' ? 'The Google script is still the old version. Publish the new one in Apps Script.' : r.error;
   } catch (err) { $('loginErr').textContent = 'Cannot reach the Google Sheet. Check the internet connection.'; }
-  $('loginBtn').disabled = false;
+  finally { $('loginBtn').disabled = false; $('loginBtn').textContent = 'Start'; }
 };
 $('who').onclick = () => {
-  if (confirm('Signed in as ' + S.name + '. Sign out?' + (S.queue.length ? '\n\nScans waiting to be sent are kept on this phone.' : ''))) { S.token = ''; save(); openLogin(); }
+  if (confirm('Signed in as ' + person(S.name) + '. Sign out?' + (S.queue.length ? '\n\nScans waiting to be sent are kept on this phone.' : ''))) { S.token = ''; save(); openLogin(); }
 };
 
 // ---------- main list ----------
 let filter = 'all', openItem = null;
 function render() {
-  $('whoName').textContent = $('me').textContent = S.name; $('who').setAttribute('aria-label', 'Signed in as ' + S.name + '. Sign out');
+  $('whoName').textContent = $('me').textContent = person(S.name); $('who').setAttribute('aria-label', 'Signed in as ' + person(S.name) + '. Sign out');
   const groups = new Map();
   activeScans().forEach(s => { if (!groups.has(s.itemId)) groups.set(s.itemId, []); groups.get(s.itemId).push(s); });
   $('done').textContent = groups.size.toLocaleString();
@@ -147,10 +153,10 @@ function groupRows(g) {
     el('span', { className: 'meta' }, expiryPill(exp), el('span', { textContent: batch }), el('span', { textContent: who })),
     el('span', { className: 'q', textContent: qty.toLocaleString() })];
   const head = el('button', { className: 'row', onclick: () => { if (many) { openItem = open ? null : g.id; render(); } else openEntry({ scan: g.scans[0] }); } },
-    ...cells(itemName(g.id), g.first, batches.size > 1 ? batches.size + ' batches' : g.scans[0].batch, many ? g.scans.length + ' scans' : g.scans[0].by, g.qty));
+    ...cells(itemName(g.id), g.first, batches.size > 1 ? batches.size + ' batches' : g.scans[0].batch, many ? g.scans.length + ' scans' : person(g.scans[0].by), g.qty));
   if (many) { head.setAttribute('aria-expanded', open); head.lastChild.append(icon('M6 9l6 6 6-6')); }
   return [head].concat(open ? g.scans.map(s => el('button', { className: 'row sub', onclick: () => openEntry({ scan: s }) },
-    ...cells('', s.expiry, s.batch, s.by + ', ' + when(s.at) + (s.editedBy ? ', edited' : ''), s.qty))) : []);
+    ...cells('', s.expiry, s.batch, person(s.by) + ', ' + when(s.at) + (s.editedBy ? ', edited' : ''), s.qty))) : []);
 }
 function when(ms) { const d = new Date(ms), today = d.toDateString() === new Date().toDateString(); return d.toLocaleString('en-GB', today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function renderStatus() {
@@ -217,7 +223,7 @@ function renderEntry() {
     if (E.serial && before.some(s => s.serial === E.serial && s.barcode === E.barcode)) notes.push(['warn', 'Same box scanned before. Saving counts it again.']);
     else if (before.length) {
       const last = before.sort((a, b) => b.at - a.at)[0];
-      notes.push(['', 'Already counted: ' + before.reduce((t, s) => t + s.qty, 0).toLocaleString() + ' (last by ' + last.by + ', ' + when(last.at) + '). This will be added.']);
+      notes.push(['', 'Already counted: ' + before.reduce((t, s) => t + s.qty, 0).toLocaleString() + ' (last by ' + person(last.by) + ', ' + when(last.at) + '). This will be added.']);
     }
   }
   $('eNotes').replaceChildren(...notes.map(([c, t]) => el('p', { className: 'note ' + c, textContent: t })));

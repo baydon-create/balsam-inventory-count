@@ -34,7 +34,8 @@ input::placeholder{color:#64798a}
 .gatebox{width:100%;max-width:400px;margin:0 auto;padding:36px 24px 28px;display:flex;flex-direction:column}
 .gatebox h1{font-size:32px;line-height:1.1;font-weight:800;margin-bottom:8px}
 .gatebox .main{min-height:56px;font-size:18px}
-#pin{font-size:30px;text-align:center;letter-spacing:.35em;min-height:64px}
+#staffId{font-size:28px;font-weight:700;text-align:center;letter-spacing:.06em;min-height:64px}
+#staffId::placeholder{font-size:20px;font-weight:500;letter-spacing:0}
 .err{color:var(--red);font-weight:600;min-height:24px;margin-top:12px}
 .credit{font-size:13px;color:var(--dim);margin-top:auto;padding-top:28px}
 

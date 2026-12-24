@@ -2,7 +2,7 @@
 
 Count pharmacy stock with a phone: scan the box, type the quantity, save. Everything lands in a Google Sheet that compares the count with the system.
 
-- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data or PINs. It does hold the public address of the script, so the PINs are what protects the Sheet: use 6 to 8 digits.
+- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data. It does hold the public address of the script, and there is no password: anyone with the app link can count under any ID number. To close it, use ScanCount > Allow new IDs in the Sheet once all staff have signed in.
 - `google-apps-script/Code.gs` runs inside the Google Sheet and is the only thing the app talks to.
 - `tests/` checks barcode reading and the Sheet script: `node --test tests/unit.test.js`
 
@@ -14,8 +14,8 @@ Count pharmacy stock with a phone: scan the box, type the quantity, save. Everyt
 2. **Run `setup`.** Choose `setup` next to the Run button and press Run. Google asks for permission. It may warn that the app is not verified, because it is your own script: Advanced > Go to project > Allow.
 3. **Publish the script.** Deploy > New deployment > type *Web app*. Execute as: *Me*. Who has access: *Anyone*. Deploy, copy the address ending in `/exec`, and put it in `API` at the top of `docs/app.js`.
 4. **Publish the app.** In this repository: Settings > General > Change visibility > Public. Then Settings > Pages > Deploy from a branch > `main` and `/docs`. The address appears after a minute or two.
-5. **Sign in.** Open the app on your phone and enter your PIN from the Staff tab.
-6. **Invite staff.** Tap the person icon in the app and send the link. Add each person and a different PIN in the Staff tab.
+5. **Sign in.** Open the app on your phone and write your ID number.
+6. **Invite staff.** Tap the person icon in the app and send the link.
 
 If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *New version*. This keeps the same address.
 
@@ -28,7 +28,7 @@ If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *Ne
 | Expiry | Counted stock by expiry, soonest first |
 | Master | The system export. Paste a new export over it, with the same columns |
 | Barcodes | Which barcode belongs to which item, learned as staff scan |
-| Staff | Names and PINs |
+| Staff IDs | Every ID that has signed in, added automatically. Type yes under Blocked to stop one |
 | Edit log | Every correction and deletion, before and after |
 
 The **ScanCount** menu in the Sheet starts a new count (the old one is kept in dated tabs), repairs formulas, and refreshes the phones after you edit Master or Barcodes.

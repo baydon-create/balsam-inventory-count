@@ -5,7 +5,7 @@ module.exports = function makeBackend(master) {
   const add = (name, head, rows = []) => { tabs[name] = [head, ...rows]; };
   add('Master', ['Store', 'ItemId', 'ItemType', 'Code', 'ProductCode', 'Item', 'Unit', 'Qty', 'PackSize', 'rID'], master);
   add('Scans', Array(17).fill('h')); add('Barcodes', Array(5).fill('h')); add('Edit log', Array(7).fill('h'));
-  add('Staff', ['Name', 'PIN'], [['Tester', '4826'], ['Second د', '7391']]);
+  add('Staff IDs', ['ID', 'Name', 'Blocked', 'First'], [['4826', '', '', ''], [73910, 'typed as a number', '', '']]);
   const sheet = name => ({
     getLastRow: () => tabs[name].length, getMaxRows: () => 1e6, getName: () => name,
     getRange: (r, c, n = 1, m = 1) => ({
