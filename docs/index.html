@@ -10,7 +10,7 @@
 <title>ScanCount · Balsam Hospital</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <section id="setup" class="gate" hidden><div class="brand"><svg class="fly" viewBox="300 430 615 690" aria-hidden="true"><path d="M604 575C590 520 540 475 480 475A137 137 0 0 0 383 709L440 775L378 841A137 137 0 0 0 475 1075C575 1075 633 990 633 890C633 810 582 740 582 660C582 560 640 475 740 475A137 137 0 0 1 837 709L775 775L832 841A137 137 0 0 1 735 1075C675 1075 625 1030 611 975"/></svg><img src="logo.svg" alt="Balsam Hospital" width="2326" height="668"></div>
@@ -40,7 +40,7 @@
       <button id="who" class="ghost"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/></svg><span id="whoName"></span></button></div></div>
     <div class="progress"><p><b id="done">0</b> <span id="total"></span></p>
       <div class="bar"><i id="barFill"></i></div>
-      <button id="sync"></button></div>
+      <div class="state"><button id="sync"></button><span id="me"></span></div></div>
     <div class="dock"><button class="main" id="scanBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM14 8h2M8 14v2"/></svg>Scan</button><button id="manualBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Find by name</button></div>
   </div>
   <div class="work">
@@ -73,8 +73,8 @@
     <div class="edits"><button class="link" id="eEdit"></button><button class="link" id="eChange">Change item</button><button class="link danger" id="eDelete">Delete</button></div>
     <div class="qty"><span>Quantity</span><output id="eQty"></output></div>
     <div class="keys" id="keys"></div>
-    <button class="main" id="eSave"></button>
   </div>
+  <div class="sheetfoot"><button class="main" id="eSave"></button></div>
 </div></section>
 
 <section id="picker" class="over" hidden><div class="pickwrap">
@@ -85,8 +85,8 @@
 </div></section>
 <div id="toast" class="toast" role="status" hidden></div>
 <template id="emptyArt"><svg viewBox="0 0 190 140" aria-hidden="true"><path d="M20 128h150" stroke="#dbe5ec" stroke-width="6" stroke-linecap="round"/><path d="M42 36l18-16h92l-18 16z" fill="#7fe3e2"/><path d="M134 36l18-16v90l-18 16z" fill="#073a63"/><path d="M42 36h92v90H42z" fill="#0b548b"/><path d="M42 54h92v14H42z" fill="#1fcdcc"/><rect x="92" y="80" width="32" height="32" rx="3" fill="#fff"/><path d="M102 86h4v4h-4zM110 86h4v4h-4zM116 92h4v4h-4zM106 94h4v4h-4zM102 100h4v4h-4zM112 100h4v4h-4z" fill="#0b2a42"/><path d="M96 84v24h24" fill="none" stroke="#0b2a42" stroke-width="3"/><path d="M52 84h28M52 94h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg></template>
-<script src="gs1.js"></script>
+<script src="gs1.js?v=3"></script>
 <script src="vendor/zxing-reader.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

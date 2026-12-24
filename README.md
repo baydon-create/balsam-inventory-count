@@ -36,3 +36,7 @@ The **ScanCount** menu in the Sheet starts a new count (the old one is kept in d
 ## Scanner
 
 Uses [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 (MIT licence), stored in `docs/vendor`. It is free, with no key or trial period.
+
+## Changing the app
+
+Every time a file in `docs/` changes, raise the version number in `docs/index.html` (three `?v=` links) and `docs/sw.js`. Otherwise phones can mix old and new files. The tests check that the numbers match.

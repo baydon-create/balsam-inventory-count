@@ -83,7 +83,7 @@ async function sync() {
     save(); render();
     more = S.queue.length > 0 && ops.length > 0;
   } catch (e) {
-    lastError = navigator.onLine === false || e.name === 'TypeError' || e.name === 'AbortError' ? 'No connection' : 'Sheet problem: ' + e.message;
+    lastError = navigator.onLine === false || e.name === 'TypeError' || e.name === 'AbortError' ? 'Offline' : 'Sheet problem: ' + e.message;
   } finally { syncing = false; renderStatus(); }
   if (more) sync();
 }
@@ -140,7 +140,7 @@ $('who').onclick = () => {
 // ---------- main list ----------
 let filter = 'all', openItem = null;
 function render() {
-  $('whoName').textContent = S.name; $('who').setAttribute('aria-label', 'Signed in as ' + S.name + '. Sign out');
+  $('whoName').textContent = $('me').textContent = S.name; $('who').setAttribute('aria-label', 'Signed in as ' + S.name + '. Sign out');
   const groups = new Map();
   activeScans().forEach(s => { if (!groups.has(s.itemId)) groups.set(s.itemId, []); groups.get(s.itemId).push(s); });
   $('done').textContent = groups.size.toLocaleString();
@@ -153,7 +153,7 @@ function render() {
     return { id, scans, qty: scans.reduce((t, s) => t + s.qty, 0), first: scans.map(s => s.expiry).filter(Boolean).sort()[0] || '' };
   });
   const tests = { all: () => true, soon: g => g.scans.some(soon), gone: g => g.scans.some(gone) };
-  $('chips').replaceChildren(...[['all', 'All'], ['soon', 'Expiring in ' + SOON_DAYS + ' days'], ['gone', 'Expired']].map(([k, label]) => {
+  $('chips').replaceChildren(...[['all', 'All'], ['soon', 'Expiring soon'], ['gone', 'Expired']].map(([k, label]) => {
     const b = el('button', { onclick: () => { filter = k; render(); } }, label, el('b', { textContent: all.filter(tests[k]).length }));
     b.setAttribute('aria-pressed', filter === k); return b;
   }));
@@ -183,7 +183,7 @@ function when(ms) { const d = new Date(ms), today = d.toDateString() === new Dat
 function renderStatus() {
   const n = S.queue.filter(o => o.type === 'scan').length, p = $('sync');
   p.className = lastError ? 'warn' : '';
-  p.textContent = lastError ? lastError + '. ' + (n ? n + ' waiting on this phone, will send automatically.' : 'Will keep trying.')
+  p.textContent = lastError ? lastError + '. ' + (n ? n + ' waiting to send' : 'Trying again')
     : S.queue.length ? 'Saving...' : S.since ? 'All saved' : 'Loading items...';
 }
 $('q').oninput = render;
@@ -196,7 +196,7 @@ function openPicker(title, info, done, cancel) {
   if (!S.items.length) { toast('The item list is still loading.'); if (cancel) cancel(); return; }
   onPick = done; onPickCancel = cancel || null;
   $('pTitle').textContent = title; $('pInfo').textContent = info || ''; $('pInfo').hidden = !info; $('pq').value = '';
-  $('picker').hidden = false; $('picker').scrollTop = 0; renderPicker(); $('pq').focus();
+  $('toast').hidden = true; $('picker').hidden = false; $('picker').scrollTop = 0; renderPicker(); $('pq').focus();
 }
 function renderPicker() {
   const words = terms($('pq').value), typed = $('pq').value.trim();
@@ -227,7 +227,7 @@ function openEntry({ scan, itemId, code }) {
     : { itemId, expiry: code && code.expiry || '', batch: code && code.batch || '', barcode: code && code.key || '', serial: code && code.serial || '', unsure: code && code.unsure, noExpiry: !(code && code.expiry), qty: '', relink: code && S.links[code.key] !== itemId };
   $('eFacts').hidden = !scan;
   $('toast').hidden = true;
-  $('entry').hidden = false; renderEntry();
+  $('entry').hidden = false; renderEntry(); document.querySelector('.sheet').scrollTop = 0;
 }
 function renderEntry() {
   const it = items.get(E.itemId) || { name: itemName(E.itemId), unit: '', pack: '' };
@@ -237,11 +237,11 @@ function renderEntry() {
   $('eScan').hidden = !$('eFacts').hidden;
   $('eExp').value = E.expiry.slice(0, 7); $('eBatch').value = E.batch;
   const notes = [];
-  if (E.expiry && daysLeft(E.expiry) < 0) notes.push(['bad', 'This item is expired. Keep it apart from the stock.']);
-  if (E.unsure) notes.push(['warn', 'This barcode is printed in an unusual way. Check the expiry against the box.']);
+  if (E.expiry && daysLeft(E.expiry) < 0) notes.push(['bad', 'Expired. Keep it apart from the stock.']);
+  if (E.unsure) notes.push(['warn', 'Check this expiry against the box.']);
   if (!E.edit) {
     const before = activeScans().filter(s => s.itemId === E.itemId);
-    if (E.serial && before.some(s => s.serial === E.serial && s.barcode === E.barcode)) notes.push(['warn', 'This exact box was already scanned. Saving will count it again.']);
+    if (E.serial && before.some(s => s.serial === E.serial && s.barcode === E.barcode)) notes.push(['warn', 'Same box scanned before. Saving counts it again.']);
     else if (before.length) {
       const last = before.sort((a, b) => b.at - a.at)[0];
       notes.push(['', 'Already counted: ' + before.reduce((t, s) => t + s.qty, 0).toLocaleString() + ' (last by ' + last.by + ', ' + when(last.at) + '). This will be added.']);
@@ -251,7 +251,7 @@ function renderEntry() {
   $('eEdit').hidden = !$('eFacts').hidden; $('eEdit').textContent = E.noExpiry ? 'Add expiry' : 'Correct expiry';
   $('eDelete').hidden = !E.edit;
   $('eQty').textContent = E.qty === '' ? '0' : Number(E.qty).toLocaleString();
-  $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : '';
+  $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : E.qty.length > 5 ? 'long' : '';
   $('eSave').textContent = E.edit ? 'Save changes' : camOn ? 'Save and scan next' : 'Save';
 }
 $('eEdit').onclick = () => { $('eFacts').hidden = false; renderEntry(); };
@@ -269,7 +269,7 @@ function key(k) {
   else if (k === '⌫') E.qty = E.fresh ? '' : E.qty.slice(0, -1);
   else { const next = (E.fresh ? '' : E.qty) + k; if (next.length <= 7) E.qty = String(Number(next)); }
   E.fresh = false;
-  $('eQty').textContent = E.qty === '' ? '0' : Number(E.qty).toLocaleString(); $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : '';
+  $('eQty').textContent = E.qty === '' ? '0' : Number(E.qty).toLocaleString(); $('eSave').disabled = E.qty === ''; $('eQty').className = E.qty === '' ? 'none' : E.qty.length > 5 ? 'long' : '';
 }
 $('keys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => {
   const b = el('button', { onclick: () => key(k) }, k === '⌫' ? icon('M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5') : k);
@@ -296,8 +296,9 @@ $('eSave').onclick = () => {
   const data = { itemId: E.itemId, qty: Number(E.qty), expiry: E.expiry, batch: E.batch, barcode: E.barcode, serial: E.serial, deleted: false };
   if (E.edit) store(Object.assign({}, E.edit, data, { editedBy: S.name }));
   else store(Object.assign({ id: uid(), at: Date.now(), by: S.name, editedBy: '' }, data));
-  toast('Saved ' + data.qty.toLocaleString() + ' of ' + itemName(E.itemId));
+  const done = 'Saved ' + data.qty.toLocaleString() + ' of ' + itemName(E.itemId);
   closeEntry();
+  if (camOn && stream) $('camMsg').textContent = done + '. Ready for the next box.'; else toast(done);   // on the camera, a pop-up would cover the view
 };
 $('eDelete').onclick = () => {
   if (!confirm('Delete this scan of ' + itemName(E.edit.itemId) + ', quantity ' + E.edit.qty + '?')) return;
@@ -325,7 +326,7 @@ function beep() {
 }
 $('scanBtn').onclick = async () => {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
-  $('scanner').hidden = false; camOn = true; handled = { id: '', seen: 0 }; startCamera();
+  $('toast').hidden = true; $('scanner').hidden = false; camOn = true; handled = { id: '', seen: 0 }; startCamera();
 };
 async function startCamera() {
   $('camMsg').textContent = 'Starting camera...';

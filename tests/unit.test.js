@@ -43,3 +43,7 @@ test('linking and new items', () => {
   A.ok(r.results.every(x => x.ok), JSON.stringify(r.results)); A.deepEqual(r.links, [['04006381333931', 'NEW-ABC234']]); A.equal(r.items[0][2], 'NEW THING');
   s.sync([{ op: 'd', type: 'link', barcode: '04006381333931', itemId: '1804' }]); A.equal(b.tabs.Barcodes.length, 2); A.equal(b.tabs.Barcodes[1][1], 1804);
 });
+test('every file carries the same version, so phones never mix old and new', () => {
+  const read = f => require('fs').readFileSync(__dirname + '/../docs/' + f, 'utf8'), v = read('sw.js').match(/scancount-(\d+)/)[1];
+  for (const f of ['style.css', 'gs1.js', 'app.js']) A.ok(read('index.html').includes('"' + f + '?v=' + v + '"'), f);
+});
