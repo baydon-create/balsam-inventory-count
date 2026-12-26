@@ -2,7 +2,7 @@
 
 Count pharmacy stock with a phone: scan the box, type the quantity, save. Everything lands in a Google Sheet that compares the count with the system.
 
-- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data. It does hold the public address of the script, and there is no password: anyone with the app link can count under any ID number. To close it, use ScanCount > Allow new IDs in the Sheet once all staff have signed in.
+- `docs/` is the app for phones and computers (plain files, no build step). It holds no pharmacy data. It does hold the public address of the script, and there is no password: anyone with the app link can count under any ID number. To shut it for everyone, use ScanCount > Open or close the app in the Sheet. To stop only new people, use ScanCount > Allow new IDs once all staff have signed in.
 - `google-apps-script/Code.gs` runs inside the Google Sheet and is the only thing the app talks to.
 - `tests/` checks barcode reading and the Sheet script: `node --test tests/unit.test.js`
 
@@ -14,7 +14,7 @@ Count pharmacy stock with a phone: scan the box, type the quantity, save. Everyt
 2. **Run `setup`.** Choose `setup` next to the Run button and press Run. Google asks for permission. It may warn that the app is not verified, because it is your own script: Advanced > Go to project > Allow.
 3. **Publish the script.** Deploy > New deployment > type *Web app*. Execute as: *Me*. Who has access: *Anyone*. Deploy, copy the address ending in `/exec`, and put it in `API` at the top of `docs/app.js`.
 4. **Publish the app.** In this repository: Settings > General > Change visibility > Public. Then Settings > Pages > Deploy from a branch > `main` and `/docs`. The address appears after a minute or two.
-5. **Sign in.** Open the app on your phone and write your ID number.
+5. **Open the app and sign in.** The app starts closed. In the Sheet, choose ScanCount > Open or close the app. Then open the app on your phone and write your ID number.
 6. **Invite staff.** Tap the person icon in the app and send the link.
 
 If you change `Code.gs` later: Deploy > Manage deployments > Edit > Version: *New version*. This keeps the same address.

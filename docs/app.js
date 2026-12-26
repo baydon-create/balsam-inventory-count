@@ -6,7 +6,7 @@ const KEY = 'scancount';
 const API = 'https://script.google.com/macros/s/AKfycbzeeOVoyjHIYxEE7nBiPhtmjcqPQhXHIP2xMhbh41cy20y9P6w6mi3J9VNZxcP4Kv3z/exec';
 
 // ---------- saved state ----------
-const blank = { token: '', name: '', countId: '', rev: '', since: 0, items: [], links: {}, scans: {}, queue: [], problems: [] };
+const blank = { open: false, token: '', name: '', countId: '', rev: '', since: 0, items: [], links: {}, scans: {}, queue: [], problems: [] };
 let S = blank;
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* start clean */ }
 function save() {
@@ -29,7 +29,7 @@ function el(tag, props, ...kids) {
   return n;
 }
 const uid = () => Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
-const show = id => ['login', 'main'].forEach(x => { $(x).hidden = x !== id; });
+const show = id => ['closed', 'login', 'main'].forEach(x => { $(x).hidden = x !== id; });
 let toastTimer;
 function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
 function daysLeft(iso) { const t = new Date(); return Math.round((Date.parse(iso) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
@@ -53,13 +53,14 @@ async function call(body) {
 
 let syncing = false, lastError = '';
 async function sync() {
-  if (syncing || !S.token) return;
+  if (syncing || !S.token || !S.open) return;
   syncing = true; renderStatus();
   let more = false;
   try {
     const ops = S.queue.slice(0, 50);
     const r = await call({ action: 'sync', token: S.token, countId: S.countId, rev: S.rev, since: S.since, ops });
     if (!r.ok) {
+      if (r.code === 'CLOSED') { closeApp(); return; }
       if (r.code === 'AUTH') { S.token = ''; save(); stopCamera(); openLogin(); $('loginErr').textContent = 'Please sign in again. Your scans are kept.'; return; }
       throw new Error(r.error);
     }
@@ -95,6 +96,19 @@ setInterval(() => { if (!document.hidden) sync(); }, 25000);
 addEventListener('online', sync);
 addEventListener('beforeunload', e => { if (S.queue.length && S.token && !save()) e.preventDefault(); });
 
+// ---------- open or closed ----------
+// The owner opens and closes the app from the ScanCount menu in the Sheet. Unless the script says "open", the app stays shut.
+function closeApp() {
+  S.open = false; save(); stopCamera(); $('entry').hidden = $('picker').hidden = $('toast').hidden = true; E = null;
+  $('closedMsg').textContent = 'The app is closed'; $('closedMore').hidden = false; document.title = 'ScanCount'; show('closed');
+}
+async function checkOpen() {
+  let r = null;
+  try { r = await call({ action: 'status' }); } catch (e) { /* no answer: stay shut */ }
+  if (!r || !r.open) { closeApp(); return; }
+  S.open = true; save(); start();
+}
+
 // ---------- sign-in ----------
 function openLogin() { show('login'); $('staffId').value = ''; $('loginErr').textContent = ''; $('entry').hidden = $('picker').hidden = true; $('staffId').focus(); }
 $('loginForm').onsubmit = async e => {
@@ -107,6 +121,7 @@ $('loginForm').onsubmit = async e => {
       if (!confirm('First time using ID ' + r.id + '.\n\nIs this number correct? Your counts are recorded under it.')) return;
       r = await call({ action: 'login', id, confirmed: true });
     }
+    if (r.code === 'CLOSED') { closeApp(); return; }
     if (r.ok) { S.token = r.token; S.name = r.name; save(); show('main'); render(); sync(); }
     else $('loginErr').textContent = r.code === 'PIN' ? 'The Google script is still the old version. Publish the new one in Apps Script.' : r.error;
   } catch (err) { $('loginErr').textContent = 'Cannot reach the Google Sheet. Check the internet connection.'; }
@@ -384,7 +399,7 @@ $('photo').onchange = async () => {
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
-  else { if (camOn && !stream) startCamera().then(() => { if (E || !$('picker').hidden) paused = true; }); sync(); }
+  else { if (camOn && !stream) startCamera().then(() => { if (E || !$('picker').hidden) paused = true; }); if (S.open) sync(); else checkOpen(); }
 });
 
 // ---------- sharing the app with staff ----------
@@ -396,5 +411,6 @@ $('share').onclick = async () => {
 };
 
 // ---------- start ----------
-if (S.token) { show('main'); render(); sync(); } else openLogin();
+function start() { document.title = 'ScanCount · Balsam Hospital'; if (S.token) { show('main'); render(); sync(); } else openLogin(); }
+if (S.open && S.token) start(); else { show('closed'); checkOpen(); }   // a signed-in phone keeps working without signal; its next sync finds out if the app was closed
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

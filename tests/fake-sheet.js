@@ -1,7 +1,7 @@
 // Runs google-apps-script/Code.gs in Node against an in-memory spreadsheet.
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), path = require('path');
 module.exports = function makeBackend(master) {
-  const tabs = {}; const props = {}, cache = {};
+  const tabs = {}; const props = { appOpen: 'yes' }, cache = {};
   const add = (name, head, rows = []) => { tabs[name] = [head, ...rows]; };
   add('Master', ['Store', 'ItemId', 'ItemType', 'Code', 'ProductCode', 'Item', 'Unit', 'Qty', 'PackSize', 'rID'], master);
   add('Scans', Array(17).fill('h')); add('Barcodes', Array(5).fill('h')); add('Edit log', Array(7).fill('h'));

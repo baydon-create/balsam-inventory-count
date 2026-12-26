@@ -17,7 +17,9 @@ function doPost(e) {
   let out;
   try {
     const req = JSON.parse(e.postData.contents);
-    if (req.action === 'login') out = login_(req);
+    if (!appOpen_()) out = { ok: false, code: 'CLOSED', error: 'The app is closed. Contact Dr. Mohamed Baydon, 00966596535552.' };
+    else if (req.action === 'status') out = { ok: true, open: true };
+    else if (req.action === 'login') out = login_(req);
     else {
       const user = checkToken_(req.token);
       if (!user) out = { ok: false, code: 'AUTH', error: 'Please sign in again.' };
@@ -30,6 +32,10 @@ function doPost(e) {
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
+
+// ---------- open or closed ----------
+/** Closed until the owner opens it from the ScanCount menu. While closed, nothing is read from or written to the Sheet. */
+function appOpen_() { return PropertiesService.getScriptProperties().getProperty('appOpen') === 'yes'; }
 
 // ---------- sign-in by ID number ----------
 /** Everyone who has signed in. The tab is made on first use; new IDs are added by themselves. */
@@ -331,6 +337,7 @@ function colour_(s, a1, map) {
 // ---------- menu inside the Google Sheet ----------
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('ScanCount')
+    .addItem('Open or close the app', 'toggleApp')
     .addItem('Start a new count (archives this one)', 'startNewCount')
     .addItem('Repair formulas and colours', 'setup')
     .addItem('Refresh all phones after editing Master or Barcodes', 'refreshPhones')
@@ -344,6 +351,15 @@ function onEdit(e) {
   if (s.getName() !== TAB.scans) return;
   const first = Math.max(2, e.range.getRow()), n = e.range.getLastRow() - first + 1;
   if (n > 0) s.getRange(first, C['Updated'] + 1, n, 1).setValue(Date.now());
+}
+
+function toggleApp() {
+  const ui = SpreadsheetApp.getUi(), open = appOpen_();
+  const answer = ui.alert(open ? 'The app is OPEN. Close it?' : 'The app is CLOSED. Open it?',
+    open ? 'Everyone will see the closed screen, and nobody can sign in or count. Scans not sent yet stay on the phones until you open it again.' : 'Anyone with the app link will be able to sign in and count.', ui.ButtonSet.YES_NO);
+  if (answer !== ui.Button.YES) return;
+  PropertiesService.getScriptProperties().setProperty('appOpen', open ? 'no' : 'yes');
+  ui.alert(open ? 'The app is now CLOSED.' : 'The app is now OPEN.');
 }
 
 function toggleNewIds() {

@@ -32,6 +32,17 @@ test('sign-in rules', () => {
   b.props.listedOnly = 'yes'; A.ok(go('4826').ok); A.equal(go('999', true).code, 'ID'); A.equal(list.length, 4);
   for (let i = 0; i < 10; i++) go('999'); A.equal(go('4826').code, 'LOCKED');
 });
+test('a closed app gives nothing and saves nothing', () => {
+  const b = backend(M.map(r => [...r])), s = signed(b), c = s.first.countId, before = JSON.stringify(b.tabs);
+  A.equal(b.post({ action: 'status' }).open, true);
+  for (const state of ['no', undefined]) {   // undefined: the script was just installed and nobody has opened it
+    b.props.appOpen = state;
+    for (const r of [b.post({ action: 'status' }), b.post({ action: 'login', id: '4826' }), b.post({ action: 'login', id: '555', confirmed: true }), s.sync([scan({}, c)])])
+      A.deepEqual(Object.keys(r).concat(r.code), ['ok', 'code', 'error', 'CLOSED']);
+  }
+  A.equal(JSON.stringify(b.tabs), before);
+  b.props.appOpen = 'yes'; A.ok(s.sync([scan({}, c)]).results[0].ok, 'a waiting scan is saved after reopening');
+});
 test('saving, repeats, edits, deletes', () => {
   const b = backend(M.map(r => [...r])), s = signed(b), c = s.first.countId;
   A.ok(s.sync([scan({}, c)]).results[0].ok); s.sync([scan({}, c)]);
